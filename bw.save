@@ -1,0 +1,56 @@
+
+
+
+
+distribution=bookworm
+
+apt-get install -y gnupg net-tools curl host
+
+
+# Add the backport repository, if needed to install monit
+if [ $(apt-cache policy monit | grep -c "Candidate: (none)") -eq 1 ] ; then
+        # add repository
+        printf "%s\n" "deb http://ftp.de.debian.org/debian buster-backports main" | tee /etc/apt/sources.list.d/buster-backports.list
+fi
+
+# Check for rc.local and create if not found.
+FILE="/etc/rc.local"
+        if [ ! -f "$FILE" ] ; then
+		echo '#!/bin/sh -e' > $FILE
+		echo '' >> $FILE
+		echo 'exit 0' >> $FILE
+	   chmod +x $FILE
+        fi
+
+# Are the repos installed
+# Should this test for buster too?
+if [ -f /etc/apt/sources.list.d/dvswitch.list ]
+then
+    echo "The Repository file already exists, exiting"
+    exit 0
+fi
+
+# Install the key and add the repo
+echo "Adding DVSwitch repositories to existing system"
+curl -fsSL http://dvswitch.org/DVSwitch_Repository/dvswitch.gpg.key | gpg --dearmor -o /usr/share/keyrings/dvswitch-keyring.gpg
+
+echo "# Official DVSwitch repository" >/etc/apt/sources.list.d/dvswitch.list
+echo deb "[signed-by=/usr/share/keyrings/dvswitch-keyring.gpg] http://dvswitch.org/DVSwitch_Repository $distribution hamradio" >>/etc/apt/sources.list.d/dvswitch.list
+
+# replace above with this:
+# printf "%s\n" "deb http://dvswitch.org/DVSwitch_Repository $distribution hamradio" | tee /etc/apt/sources.list.d/dvswitch.list
+
+echo "#" >>/etc/apt/sources.list.d/dvswitch.list
+
+echo "download package information from all configured sources"
+apt-get update --allow-releaseinfo-change > /dev/null 2>&1
+apt-get update > /dev/null 2>&1
+
+# print the installed repositories
+echo "Installed repositories:"
+apt-cache policy | grep http | awk '{print $2 $3}' | sort -u
+
+echo ""
+echo "Finished DVSwitch repository install"
+
+
